@@ -1,0 +1,13 @@
+[Desktop Entry]
+Categories=Network;
+Comment=Turns the WiFi hotspot off when nobody uses it
+Exec=sailfish-qml harbour-autowifi
+Icon=harbour-autowifi
+Keywords=hotspot;tethering;wifi;battery;
+Name=AutoWifi
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+
+[X-Sailjail]
+# the sandbox has no permission that lets an app talk to the daemon
+Sandboxing=Disabled
