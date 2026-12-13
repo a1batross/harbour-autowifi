@@ -73,6 +73,15 @@ The service builds with Qt 6 too, which is enough to run the tests:
 
 Without libkeepalive the service can't wake the device up, `configure` warns about it.
 
+## Testing
+
+The rules take a while to show themselves, so the app has a Testing page in its pull-down menu:
+
+* **Fast timers**: minutes of the timeouts pass in seconds, 10 minutes become 10 seconds. This works on the real hotspot.
+* **Simulated hotspot**: the rules run on a made-up hotspot instead of the real one. Choose whether it's on, how many devices it reports and how much traffic goes through it, or make it report neither, and watch what the service does. Nothing is turned off for real, and the notification says the hotspot was a simulated one.
+
+Both are switched off when the app is closed.
+
 ## Troubleshooting
 
 * Is the service running: `systemctl --user status harbour-autowifi`
@@ -88,11 +97,15 @@ The app talks to the service over the session bus: service `gay.fwgs.autowifi`, 
 | `getConfig() -> a{sv}` | all settings |
 | `setConfig(a{sv})` | changes the given settings, the rest keep their values |
 | `getState() -> a{sv}` | the hotspot as the service sees it |
-| `configChanged(a{sv})`, `stateChanged(a{sv})` | signals with the same contents |
+| `getTest() -> a{sv}` | the test mode |
+| `setTest(a{sv})` | changes the given test options |
+| `configChanged(a{sv})`, `stateChanged(a{sv})`, `testChanged(a{sv})` | signals with the same contents |
 
 Settings: `enabled`, `emptyEnabled`, `emptyTimeout` (seconds), `idleEnabled`, `idleTimeout` (seconds), `idleRate` (bytes per second), `keepWifi`, `notify`.
 
 State: `tethering`, `clients` (-1 if unknown), `rate` (bytes per second since the previous check, every `getState` call makes one), `emptyLeft` and `idleLeft` (seconds until the rule turns the hotspot off, -1 if it isn't counting), `lastReason` (`empty` or `idle`) and `lastTime` (milliseconds since the epoch) of the last time the service turned the hotspot off.
+
+Test options: `fast`, `simulate`, and for the simulated hotspot `tethering`, `clients` (-1 if unknown), `rate` (bytes per second, -1 if unknown) and `fail` (attempts to turn it off fail). The test mode ends when the connection that called `setTest` leaves the bus, so `dbus-send` can't keep it on.
 
 ```
 dbus-send --session --print-reply --dest=gay.fwgs.autowifi /gay/fwgs/autowifi gay.fwgs.autowifi.getState
