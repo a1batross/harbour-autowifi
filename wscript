@@ -1,13 +1,58 @@
 #! /usr/bin/env python
 # encoding: utf-8
 
-from waflib import Logs
+import glob
+import os
+import shutil
+
+from waflib import Context, Logs, Scripting
 from waflib.Tools import waf_unit_test
 
 VERSION = '0.1'
 APPNAME = 'harbour-autowifi'
 top = '.'
+out = 'build'
 default_prefix = '/usr'
+
+def rpm_topdir(ctx):
+	return os.path.join(Context.out_dir or ctx.path.make_node(out).abspath(), 'rpm')
+
+class RpmContext(Scripting.Dist):
+	'''builds the RPM package from the source tree'''
+	cmd = 'rpm'
+
+	def execute(self):
+		topdir = self.root.make_node(rpm_topdir(self))
+		sources = topdir.make_node('SOURCES')
+		sources.mkdir()
+
+		self.arch_name = sources.make_node('%s-%s.tar.gz' % (APPNAME, VERSION)).path_from(self.path)
+		Scripting.Dist.execute(self)
+
+		# install-rpm takes every package it finds there
+		shutil.rmtree(topdir.make_node('RPMS').abspath(), ignore_errors = True)
+
+		spec = self.path.find_node('rpm/%s.spec' % APPNAME)
+
+		if self.exec_command(['rpmbuild', '-bb', '--define', '_topdir ' + topdir.abspath(), spec.abspath()], stdout = None, stderr = None):
+			self.fatal('rpmbuild failed')
+
+		for rpm in topdir.ant_glob('RPMS/**/*.rpm'):
+			Logs.info('New package created: %s', rpm.path_from(self.path))
+
+class InstallRpmContext(Context.Context):
+	'''installs the package built by the rpm command'''
+	cmd = 'install-rpm'
+
+	def execute(self):
+		rpms = glob.glob(os.path.join(rpm_topdir(self), 'RPMS', '*', '*.rpm'))
+
+		if not rpms:
+			self.fatal('No package found, run "waf rpm" first')
+
+		# the way Sailfish SDK does it, with the user's rights
+		if self.exec_command(['pkcon', '--plain', '--noninteractive', 'install-local'] + rpms, stdout = None, stderr = None):
+			self.fatal('pkcon failed')
 
 def options(opt):
 	opt.load('compiler_cxx waf_unit_test')
@@ -16,6 +61,13 @@ def options(opt):
 
 	grp.add_option('--enable-tests', action = 'store_true', dest = 'TESTS', default = False,
 		help = 'build and run unit tests [default: %(default)s]')
+
+def dist(ctx):
+	# what the spec file expects from Source0: no top-level directory inside
+	ctx.algo = 'tar.gz'
+	ctx.tar_prefix = '.'
+	ctx.base_path = ctx.path
+	ctx.excl = ctx.get_excl() + ' ' + out
 
 def configure(conf):
 	conf.load('compiler_cxx waf_unit_test')
