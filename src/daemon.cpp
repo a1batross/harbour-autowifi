@@ -18,9 +18,11 @@ GNU General Public License for more details.
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
 #include <QDateTime>
 #include <QFile>
 #include <QSettings>
+#include <QStringList>
 #include <QTimer>
 #include "connman.h"
 #include "daemon.h"
@@ -41,6 +43,9 @@ GNU General Public License for more details.
 #define STOP_GRACE_MS 10000 // how long the device is kept awake for the hotspot to go down
 #define STOP_RETRY_MS 60000
 
+// in the test mode a minute of a timeout passes in a second
+#define FAST_DIVISOR 60
+
 struct Option
 {
 	const char *name;
@@ -60,6 +65,17 @@ static const Option s_options[] =
 	{ "idleRate", false, 2000, 1, 100 * 1000 * 1000 },
 	{ "keepWifi", true, 0, 0, 0 },
 	{ "notify", true, 1, 0, 0 },
+};
+
+// clients and rate are negative when the simulated hotspot doesn't report them
+static const Option s_testOptions[] =
+{
+	{ "fast", true, 0, 0, 0 },
+	{ "simulate", true, 0, 0, 0 },
+	{ "tethering", true, 0, 0, 0 },
+	{ "clients", false, 0, -1, 100 },
+	{ "rate", false, 0, -1, 100 * 1000 * 1000 },
+	{ "fail", true, 0, 0, 0 },
 };
 
 /*
@@ -127,6 +143,32 @@ static void Notify( const QString &summary, const QString &body )
 
 /*
 ========================
+StopTethering
+
+========================
+*/
+static void StopTethering( QObject *owner, bool keepWifi )
+{
+	QDBusMessage call = QDBusMessage::createMethodCall( CONNECTIOND_SERVICE, CONNECTIOND_PATH, CONNECTIOND_SERVICE, "stopTethering" );
+
+	// the same call the settings app makes: wifi goes back to how it was before the hotspot, unless told to stay on
+	call << QString( "wifi" ) << keepWifi;
+
+	QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher( QDBusConnection::sessionBus().asyncCall( call ), owner );
+
+	QObject::connect( watcher, &QDBusPendingCallWatcher::finished, owner, []( QDBusPendingCallWatcher *done )
+	{
+		const QDBusPendingReply<> reply = *done;
+
+		done->deleteLater();
+
+		if( reply.isError( ))
+			qWarning( "connectiond didn't turn the hotspot off: %s", qPrintable( reply.error().message( )));
+	});
+}
+
+/*
+========================
 Daemon::Daemon
 
 ========================
@@ -146,14 +188,22 @@ Daemon::Daemon( QObject *parent ) : QObject( parent )
 		m_interface = DEFAULT_INTERFACE;
 	}
 
+	for( const Option &option : s_testOptions )
+		m_test[option.name] = OptionValue( option, option.value );
+
+	m_simTime = BootTime();
 	applyConfig();
 
 	m_timer = new WakeTimer( this );
 	m_connman = new Connman( this );
+	m_tester = new QDBusServiceWatcher( this );
+	m_tester->setConnection( QDBusConnection::sessionBus( ));
+	m_tester->setWatchMode( QDBusServiceWatcher::WatchForUnregistration );
 
 	connect( m_timer, &WakeTimer::timeout, this, &Daemon::update );
 	connect( m_connman, &Connman::tetheringChanged, this, &Daemon::tetheringChanged );
 	connect( m_connman, &Connman::clientsChanged, this, &Daemon::clientsChanged );
+	connect( m_tester, &QDBusServiceWatcher::serviceUnregistered, this, &Daemon::testerGone );
 }
 
 /*
@@ -208,7 +258,7 @@ void Daemon::setConfig( const QVariantMap &config )
 	emit configChanged( m_config );
 
 	// the settings were just chosen, so the hotspot gets full timeouts under them
-	if( m_connman->tethering( ))
+	if( tethering( ))
 		m_policy.start( BootTime( ));
 
 	update();
@@ -229,29 +279,44 @@ QVariantMap Daemon::getState()
 
 /*
 ========================
+Daemon::setTest
+
+========================
+*/
+void Daemon::setTest( const QVariantMap &test )
+{
+	applyTest( test );
+
+	if( !simulated() && !m_test.value( "fast" ).toBool( ))
+		m_tester->setWatchedServices( QStringList( ));
+	else if( calledFromDBus( ))
+		m_tester->setWatchedServices( QStringList( message().service( )));
+}
+
+/*
+========================
 Daemon::update
 
 ========================
 */
 void Daemon::update()
 {
-	if( !m_connman->tethering( ))
+	if( !tethering( ))
 	{
 		m_timer->stop();
 		return;
 	}
 
-	PolicySample sample = { BootTime(), m_connman->clients(), false, 0, 0 };
+	const PolicySample current = sample();
 
-	sample.counters = ReadCounter( m_interface, "rx_bytes", &sample.rx ) && ReadCounter( m_interface, "tx_bytes", &sample.tx );
-	m_policy.update( m_policyConfig, sample );
+	m_policy.update( m_policyConfig, current );
 
 	const PolicyVerdict verdict = m_policy.verdict( m_policyConfig );
 	qint64 next = m_policy.nextUpdate( m_policyConfig );
 
 	if( verdict != POLICY_KEEP )
 	{
-		const qint64 waited = m_stopTime ? sample.time - m_stopTime : STOP_RETRY_MS;
+		const qint64 waited = m_stopTime ? current.time - m_stopTime : STOP_RETRY_MS;
 
 		if( waited >= STOP_RETRY_MS )
 		{
@@ -280,25 +345,8 @@ Daemon::tetheringChanged
 */
 void Daemon::tetheringChanged()
 {
-	if( m_connman->tethering( ))
-	{
-		qInfo( "the hotspot is on" );
-		m_policy.start( BootTime( ));
-	}
-	else if( m_stopTime )
-	{
-		const bool empty = m_stopVerdict == POLICY_OFF_EMPTY;
-
-		m_lastReason = empty ? "empty" : "idle";
-		m_lastTime = QDateTime::currentMSecsSinceEpoch();
-
-		if( m_config.value( "notify" ).toBool( ))
-			Notify( "Hotspot turned off", empty ? "No devices were connected" : "Connected devices were idle" );
-	}
-
-	m_stopTime = 0;
-	update();
-	emit stateChanged( state( ));
+	if( !simulated( ))
+		hotspotChanged();
 }
 
 /*
@@ -309,8 +357,104 @@ Daemon::clientsChanged
 */
 void Daemon::clientsChanged()
 {
+	if( simulated( ))
+		return;
+
 	update();
 	emit stateChanged( state( ));
+}
+
+/*
+========================
+Daemon::testerGone
+
+========================
+*/
+void Daemon::testerGone()
+{
+	QVariantMap defaults;
+
+	for( const Option &option : s_testOptions )
+		defaults[option.name] = OptionValue( option, option.value );
+
+	qInfo( "the tester is gone, leaving the test mode" );
+	m_tester->setWatchedServices( QStringList( ));
+	applyTest( defaults );
+}
+
+/*
+========================
+Daemon::simulated
+
+========================
+*/
+bool Daemon::simulated() const
+{
+	return m_test.value( "simulate" ).toBool();
+}
+
+/*
+========================
+Daemon::tethering
+
+========================
+*/
+bool Daemon::tethering() const
+{
+	return simulated() ? m_test.value( "tethering" ).toBool() : m_connman->tethering();
+}
+
+/*
+========================
+Daemon::clients
+
+========================
+*/
+int Daemon::clients() const
+{
+	return simulated() ? m_test.value( "clients" ).toInt() : m_connman->clients();
+}
+
+/*
+========================
+Daemon::advanceSimulation
+
+========================
+*/
+void Daemon::advanceSimulation( qint64 now )
+{
+	const int rate = m_test.value( "rate" ).toInt();
+
+	if( rate > 0 && now > m_simTime )
+		m_simTraffic += (uint64_t)rate * (uint64_t)( now - m_simTime );
+
+	m_simTime = now;
+}
+
+/*
+========================
+Daemon::sample
+
+========================
+*/
+PolicySample Daemon::sample()
+{
+	PolicySample sample = { BootTime(), clients(), false, 0, 0 };
+
+	if( !simulated( ))
+	{
+		sample.counters = ReadCounter( m_interface, "rx_bytes", &sample.rx ) && ReadCounter( m_interface, "tx_bytes", &sample.tx );
+		return sample;
+	}
+
+	advanceSimulation( sample.time );
+
+	const uint64_t bytes = m_simTraffic / 1000;
+
+	sample.counters = m_test.value( "rate" ).toInt() >= 0;
+	sample.tx = bytes / 2;
+	sample.rx = bytes - sample.tx;
+	return sample;
 }
 
 /*
@@ -321,12 +465,104 @@ Daemon::applyConfig
 */
 void Daemon::applyConfig()
 {
+	const int divisor = m_test.value( "fast" ).toBool() ? FAST_DIVISOR : 1;
+
 	m_policyConfig.enabled = m_config.value( "enabled" ).toBool();
 	m_policyConfig.emptyEnabled = m_config.value( "emptyEnabled" ).toBool();
-	m_policyConfig.emptyTimeout = m_config.value( "emptyTimeout" ).toInt();
+	m_policyConfig.emptyTimeout = qMax( m_config.value( "emptyTimeout" ).toInt() / divisor, 1 );
 	m_policyConfig.idleEnabled = m_config.value( "idleEnabled" ).toBool();
-	m_policyConfig.idleTimeout = m_config.value( "idleTimeout" ).toInt();
+	m_policyConfig.idleTimeout = qMax( m_config.value( "idleTimeout" ).toInt() / divisor, 1 );
 	m_policyConfig.idleRate = m_config.value( "idleRate" ).toInt();
+}
+
+/*
+========================
+Daemon::applyTest
+
+========================
+*/
+void Daemon::applyTest( const QVariantMap &test )
+{
+	const bool wasSimulated = simulated();
+	const bool wasTethering = tethering();
+	const bool wasFast = m_test.value( "fast" ).toBool();
+	bool changed = false;
+
+	// the traffic up to this moment went at the old rate
+	advanceSimulation( BootTime( ));
+
+	for( const Option &option : s_testOptions )
+	{
+		if( !test.contains( option.name ))
+			continue;
+
+		const QVariant value = OptionValue( option, test.value( option.name ));
+
+		if( m_test.value( option.name ) == value )
+			continue;
+
+		m_test[option.name] = value;
+		changed = true;
+	}
+
+	if( !changed )
+		return;
+
+	applyConfig();
+	emit testChanged( m_test );
+
+	if( simulated() != wasSimulated && m_lastSimulated )
+	{
+		m_lastReason.clear();
+		m_lastTime = 0;
+		m_lastSimulated = false;
+	}
+
+	if( simulated() != wasSimulated || tethering() != wasTethering )
+	{
+		// it's the tester who switched the hotspot, not the rules
+		m_stopTime = 0;
+		hotspotChanged();
+		return;
+	}
+
+	if( tethering() && m_test.value( "fast" ).toBool() != wasFast )
+		m_policy.start( BootTime( ));
+
+	update();
+	emit stateChanged( state( ));
+}
+
+/*
+========================
+Daemon::hotspotChanged
+
+========================
+*/
+void Daemon::hotspotChanged()
+{
+	const bool simulation = simulated();
+
+	if( tethering( ))
+	{
+		qInfo( "the %shotspot is on", simulation ? "simulated " : "" );
+		m_policy.start( BootTime( ));
+	}
+	else if( m_stopTime )
+	{
+		const bool empty = m_stopVerdict == POLICY_OFF_EMPTY;
+
+		m_lastReason = empty ? "empty" : "idle";
+		m_lastTime = QDateTime::currentMSecsSinceEpoch();
+		m_lastSimulated = simulation;
+
+		if( m_config.value( "notify" ).toBool( ))
+			Notify( simulation ? "Simulated hotspot turned off" : "Hotspot turned off", empty ? "No devices were connected" : "Connected devices were idle" );
+	}
+
+	m_stopTime = 0;
+	update();
+	emit stateChanged( state( ));
 }
 
 /*
@@ -342,22 +578,17 @@ void Daemon::stopTethering( PolicyVerdict verdict )
 	m_stopVerdict = verdict;
 	m_stopTime = BootTime();
 
-	QDBusMessage call = QDBusMessage::createMethodCall( CONNECTIOND_SERVICE, CONNECTIOND_PATH, CONNECTIOND_SERVICE, "stopTethering" );
-
-	// the same call the settings app makes: wifi goes back to how it was before the hotspot, unless told to stay on
-	call << QString( "wifi" ) << m_config.value( "keepWifi" ).toBool();
-
-	QDBusPendingCallWatcher *watcher = new QDBusPendingCallWatcher( QDBusConnection::sessionBus().asyncCall( call ), this );
-
-	connect( watcher, &QDBusPendingCallWatcher::finished, this, []( QDBusPendingCallWatcher *done )
+	if( !simulated( ))
+		StopTethering( this, m_config.value( "keepWifi" ).toBool( ));
+	else if( m_test.value( "fail" ).toBool( ))
+		qWarning( "the simulated hotspot didn't turn off" );
+	else
 	{
-		const QDBusPendingReply<> reply = *done;
-
-		done->deleteLater();
-
-		if( reply.isError( ))
-			qWarning( "connectiond didn't turn the hotspot off: %s", qPrintable( reply.error().message( )));
-	});
+		m_test["tethering"] = false;
+		emit testChanged( m_test );
+		hotspotChanged();
+		return;
+	}
 
 	// connectiond and connman can't finish if the device goes back to sleep right away
 	m_timer->hold();
@@ -372,14 +603,14 @@ Daemon::state
 */
 QVariantMap Daemon::state() const
 {
-	const bool tethering = m_connman->tethering();
+	const bool on = tethering();
 	QVariantMap state;
 
-	state["tethering"] = tethering;
-	state["clients"] = tethering ? m_connman->clients() : 0;
-	state["rate"] = tethering ? m_policy.rate() : 0.0;
-	state["emptyLeft"] = tethering ? m_policy.emptyLeft( m_policyConfig ) : -1;
-	state["idleLeft"] = tethering ? m_policy.idleLeft( m_policyConfig ) : -1;
+	state["tethering"] = on;
+	state["clients"] = on ? clients() : 0;
+	state["rate"] = on ? m_policy.rate() : 0.0;
+	state["emptyLeft"] = on ? m_policy.emptyLeft( m_policyConfig ) : -1;
+	state["idleLeft"] = on ? m_policy.idleLeft( m_policyConfig ) : -1;
 	state["lastReason"] = m_lastReason;
 	state["lastTime"] = (double)m_lastTime;
 	return state;
