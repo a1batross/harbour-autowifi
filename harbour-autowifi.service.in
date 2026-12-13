@@ -1,0 +1,13 @@
+[Unit]
+Description=Turns the WiFi hotspot off when nobody uses it
+Requires=dbus.service
+After=pre-user-session.target
+
+[Service]
+ExecStart=@BINDIR@/harbour-autowifid
+Type=dbus
+BusName=su.xash.autowifi
+Restart=on-failure
+
+[Install]
+WantedBy=user-session.target

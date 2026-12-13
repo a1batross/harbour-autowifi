@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=su.xash.autowifi
+Exec=/bin/false
+SystemdService=harbour-autowifi.service
