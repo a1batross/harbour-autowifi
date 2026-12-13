@@ -43,6 +43,9 @@ GNU General Public License for more details.
 #define STOP_GRACE_MS 10000 // how long the device is kept awake for the hotspot to go down
 #define STOP_RETRY_MS 60000
 
+#define RATE_SHORT_MS ( 60 * 1000 )
+#define RATE_LONG_MS  TRAFFIC_SPAN_MS
+
 // in the test mode a minute of a timeout passes in a second
 #define FAST_DIVISOR 60
 
@@ -310,6 +313,7 @@ void Daemon::update()
 	const PolicySample current = sample();
 
 	m_policy.update( m_policyConfig, current );
+	m_traffic.update( current.time, current.counters, current.rx + current.tx );
 
 	const PolicyVerdict verdict = m_policy.verdict( m_policyConfig );
 	qint64 next = m_policy.nextUpdate( m_policyConfig );
@@ -547,6 +551,7 @@ void Daemon::hotspotChanged()
 	{
 		qInfo( "the %shotspot is on", simulation ? "simulated " : "" );
 		m_policy.start( BootTime( ));
+		m_traffic.reset();
 	}
 	else if( m_stopTime )
 	{
@@ -609,6 +614,8 @@ QVariantMap Daemon::state() const
 	state["tethering"] = on;
 	state["clients"] = on ? clients() : 0;
 	state["rate"] = on ? m_policy.rate() : 0.0;
+	state["rate1m"] = on ? m_traffic.average( RATE_SHORT_MS ) : 0.0;
+	state["rate10m"] = on ? m_traffic.average( RATE_LONG_MS ) : 0.0;
 	state["emptyLeft"] = on ? m_policy.emptyLeft( m_policyConfig ) : -1;
 	state["idleLeft"] = on ? m_policy.idleLeft( m_policyConfig ) : -1;
 	state["lastReason"] = m_lastReason;

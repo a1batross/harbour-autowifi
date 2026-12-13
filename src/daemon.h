@@ -20,6 +20,7 @@ GNU General Public License for more details.
 #include <QString>
 #include <QVariantMap>
 #include "policy.h"
+#include "traffic.h"
 
 class Connman;
 class QDBusServiceWatcher;
@@ -73,6 +74,7 @@ private:
 	WakeTimer *m_timer;
 	Policy m_policy;
 	PolicyConfig m_policyConfig;
+	Traffic m_traffic;
 	QVariantMap m_config;
 	QString m_interface;
 	PolicyVerdict m_stopVerdict = POLICY_KEEP;
