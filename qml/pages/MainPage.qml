@@ -1,36 +1,14 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../components"
 
 Page {
 	id: page
 
-	readonly property bool tethering: app.hotspot.tethering === true
 	readonly property bool active: app.settings.enabled === true
-
-	// seconds, negative if no rule is counting
-	readonly property int offIn: {
-		var empty = tethering ? app.hotspot.emptyLeft : -1
-		var idle = tethering ? app.hotspot.idleLeft : -1
-
-		if( empty >= 0 && idle >= 0 )
-			return Math.min( empty, idle )
-
-		if( empty >= 0 )
-			return empty
-
-		return idle >= 0 ? idle : -1
-	}
 
 	function option( name, fallback ) {
 		return app.ready ? app.settings[name] : fallback
-	}
-
-	function reason( name ) {
-		switch( name ) {
-		case "empty": return qsTr( "no devices were connected" )
-		case "idle": return qsTr( "devices were idle" )
-		default: return ""
-		}
 	}
 
 	allowedOrientations: Orientation.All
@@ -38,6 +16,15 @@ Page {
 	SilicaFlickable {
 		anchors.fill: parent
 		contentHeight: column.height + Theme.paddingLarge
+
+		PullDownMenu {
+			visible: app.ready
+
+			MenuItem {
+				text: qsTr( "Testing" )
+				onClicked: pageStack.push( Qt.resolvedUrl( "TestPage.qml" ))
+			}
+		}
 
 		ViewPlaceholder {
 			enabled: !app.ready && app.failed
@@ -59,34 +46,7 @@ Page {
 				text: qsTr( "Hotspot" )
 			}
 
-			DetailItem {
-				label: qsTr( "State" )
-				value: page.tethering ? qsTr( "On" ) : qsTr( "Off" )
-			}
-
-			DetailItem {
-				visible: page.tethering
-				label: qsTr( "Devices" )
-				value: app.hotspot.clients >= 0 ? app.hotspot.clients : qsTr( "Unknown" )
-			}
-
-			DetailItem {
-				visible: page.tethering
-				label: qsTr( "Traffic" )
-				value: qsTr( "%1/s" ).arg( Format.formatFileSize( page.tethering ? app.hotspot.rate : 0 ))
-			}
-
-			DetailItem {
-				visible: page.offIn >= 0
-				label: qsTr( "Turns off in" )
-				value: Format.formatDuration( Math.max( page.offIn, 0 ), Formatter.DurationShort )
-			}
-
-			DetailItem {
-				visible: app.hotspot.lastTime > 0
-				label: qsTr( "Turned off" )
-				value: visible ? qsTr( "%1, %2" ).arg( Qt.formatDateTime( new Date( app.hotspot.lastTime ), Qt.DefaultLocaleShortDate )).arg( page.reason( app.hotspot.lastReason )) : ""
-			}
+			HotspotStatus { }
 
 			SectionHeader {
 				text: qsTr( "Automation" )

@@ -19,7 +19,12 @@ CoverBackground {
 			horizontalAlignment: Text.AlignHCenter
 			wrapMode: Text.Wrap
 			font.pixelSize: Theme.fontSizeLarge
-			text: app.hotspot.tethering ? qsTr( "Hotspot is on" ) : qsTr( "Hotspot is off" )
+			text: {
+				if( app.testing.simulate === true )
+					return app.hotspot.tethering ? qsTr( "Simulated hotspot is on" ) : qsTr( "Simulated hotspot is off" )
+
+				return app.hotspot.tethering ? qsTr( "Hotspot is on" ) : qsTr( "Hotspot is off" )
+			}
 		}
 
 		Label {

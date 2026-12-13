@@ -6,10 +6,12 @@ import "pages"
 ApplicationWindow {
 	id: app
 
-	// what the daemon returns from getState and getConfig, empty until it answers
+	// what the daemon returns from getState, getConfig and getTest, empty until it answers
 	property var hotspot: ({ })
 	property var settings: ({ })
+	property var testing: ({ })
 	readonly property bool ready: settings.enabled !== undefined
+	readonly property bool testMode: testing.fast === true || testing.simulate === true
 	property bool failed
 
 	function setOption( name, value ) {
@@ -17,6 +19,13 @@ ApplicationWindow {
 
 		options[name] = value
 		daemon.call( "setConfig", [options] )
+	}
+
+	function setTest( name, value ) {
+		var options = { }
+
+		options[name] = value
+		daemon.call( "setTest", [options] )
 	}
 
 	function refresh() {
@@ -43,6 +52,10 @@ ApplicationWindow {
 		function stateChanged( state ) {
 			app.hotspot = state
 		}
+
+		function testChanged( test ) {
+			app.testing = test
+		}
 	}
 
 	Timer {
@@ -57,6 +70,7 @@ ApplicationWindow {
 	Component.onCompleted: {
 		// D-Bus starts the daemon for this call, if it isn't running
 		daemon.call( "getConfig", [], function( config ) { app.settings = config }, function() { app.failed = true } )
+		daemon.call( "getTest", [], function( test ) { app.testing = test } )
 		refresh()
 	}
 }
