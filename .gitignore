@@ -1,0 +1,31 @@
+# Waf
+build/
+.waf-*/
+.waf3-*/
+.lock-waf*
+__pycache__
+*.pyc
+
+# Editors
+*~
+*.swp
+*.kate-swp
+*.user*
+.vscode/
+.idea/
+.cache/
+.ccls-*
+compile_commands.json
+
+# slop
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.gemini/
+.cursor*
+.windsurf*
+.aider*
+.continue/
+.codeium/
+.github/copilot-instructions.md
