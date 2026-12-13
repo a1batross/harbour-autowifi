@@ -66,6 +66,18 @@ Column {
 	}
 
 	DetailItem {
+		visible: root.tethering
+		label: qsTr( "Average, 1 min" )
+		value: qsTr( "%1/s" ).arg( Format.formatFileSize( root.tethering ? app.hotspot.rate1m : 0 ))
+	}
+
+	DetailItem {
+		visible: root.tethering
+		label: qsTr( "Average, 10 min" )
+		value: qsTr( "%1/s" ).arg( Format.formatFileSize( root.tethering ? app.hotspot.rate10m : 0 ))
+	}
+
+	DetailItem {
 		visible: root.offIn >= 0
 		label: qsTr( "Turns off in" )
 		value: Format.formatDuration( Math.max( root.offIn, 0 ), Formatter.DurationShort )
