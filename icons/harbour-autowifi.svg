@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="172" height="172" viewBox="0 0 172 172">
+<!--
+	The shape is single-shape1.svg from https://github.com/Morpog/jolla-icon-shapes by Morpog.
+	This icon is licensed under the Creative Commons Attribution-ShareAlike 3.0 Unported License,
+	http://creativecommons.org/licenses/by-sa/3.0/
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="86" height="86" viewBox="0 0 86 86">
 	<defs>
-		<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-			<stop offset="0" stop-color="#2fb7a4"/>
-			<stop offset="1" stop-color="#16697a"/>
+		<linearGradient id="shape" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="74" y2="16">
+			<stop offset="0" stop-color="#0a7fa8"/>
+			<stop offset="1" stop-color="#2fc47a"/>
 		</linearGradient>
 	</defs>
-	<rect x="6" y="6" width="160" height="160" rx="40" fill="url(#bg)"/>
-	<g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round">
-		<path d="M 53.5 85.5 A 34 34 0 0 1 106.5 85.5" opacity="0.95"/>
-		<path d="M 36.5 71 A 56 56 0 0 1 123.5 71" opacity="0.95"/>
+	<g transform="translate(0,-4)">
+		<path fill="url(#shape)" d="m 0.301,88.277 c 0,0.786 0.637,1.423 1.423,1.423 0,0 40.641,0 41.276,0 C 66.583,89.7 85.7,70.583 85.7,47 85.7,23.418 66.583,4.3 43,4.3 19.417,4.3 0.3,23.418 0.3,47 c 0,0.636 0.001,41.277 0.001,41.277 z"/>
 	</g>
-	<circle cx="80" cy="106" r="11" fill="#ffffff"/>
-	<circle cx="122" cy="122" r="27" fill="#16697a"/>
-	<g fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round">
-		<path d="M 111.5 113.5 A 15 15 0 1 0 132.5 113.5"/>
-		<path d="M 122 105 L 122 122"/>
+	<g fill="none" stroke="#ffffff" stroke-linecap="round">
+		<path stroke-width="5.5" d="M 18.251,30.751 A 35,35 0 0 1 67.749,30.751"/>
+		<path stroke-width="5.5" d="M 26.737,39.237 A 23,23 0 0 1 59.263,39.237"/>
+		<path stroke-width="5" d="M 49.157,47.62 A 10,10 0 1 1 36.843,47.62"/>
+		<path stroke-width="5" d="M 43,43.5 L 43,54.5"/>
 	</g>
 </svg>

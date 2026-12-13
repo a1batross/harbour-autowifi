@@ -5,7 +5,8 @@ Summary: Turns the WiFi hotspot off when nobody uses it
 Version: 0.1
 Release: 1
 Group: Applications/Internet
-License: GPLv3+
+# the icon is CC-BY-SA
+License: GPLv3+ and CC-BY-SA
 Source0: %{name}-%{version}.tar.gz
 BuildRequires: python3-base
 BuildRequires: pkgconfig(Qt5Core)

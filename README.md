@@ -101,3 +101,5 @@ dbus-send --session --print-reply --dest=gay.fwgs.autowifi /gay/fwgs/autowifi ga
 ## License
 
 GPLv3 or later, see COPYING.
+
+The icon is drawn on a shape from [jolla-icon-shapes](https://github.com/Morpog/jolla-icon-shapes) by Morpog and is licensed under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
