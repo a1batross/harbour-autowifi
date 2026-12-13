@@ -115,13 +115,14 @@ def build(bld):
 	)
 
 	if bld.env.TESTS:
-		bld.program(
-			features = 'test',
-			source = 'tests/test_policy.cpp src/policy.cpp',
-			target = 'test_policy',
-			includes = 'src',
-			install_path = None
-		)
+		for unit in ['policy', 'traffic']:
+			bld.program(
+				features = 'test',
+				source = 'tests/test_%s.cpp src/%s.cpp' % (unit, unit),
+				target = 'test_' + unit,
+				includes = 'src',
+				install_path = None
+			)
 
 		bld.add_post_fun(waf_unit_test.summary)
 		bld.add_post_fun(waf_unit_test.set_exit_code)
