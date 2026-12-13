@@ -26,7 +26,7 @@ int main( int argc, char **argv )
 	QCoreApplication app( argc, argv );
 
 	// QSettings location
-	QCoreApplication::setOrganizationName( "su.xash" );
+	QCoreApplication::setOrganizationName( "gay.fwgs" );
 	QCoreApplication::setApplicationName( "autowifi" );
 
 	Daemon daemon;

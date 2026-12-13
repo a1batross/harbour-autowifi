@@ -31,9 +31,9 @@ ApplicationWindow {
 		id: daemon
 
 		bus: DBus.SessionBus
-		service: "su.xash.autowifi"
-		path: "/su/xash/autowifi"
-		iface: "su.xash.autowifi"
+		service: "gay.fwgs.autowifi"
+		path: "/gay/fwgs/autowifi"
+		iface: "gay.fwgs.autowifi"
 		signalsEnabled: true
 
 		function configChanged( config ) {

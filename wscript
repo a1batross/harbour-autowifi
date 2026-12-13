@@ -78,7 +78,7 @@ def build(bld):
 	units = '${PREFIX}/lib/systemd/user'
 	bld(features = 'subst', source = name + '.service.in', target = name + '.service', install_path = units)
 	bld.symlink_as('%s/user-session.target.wants/%s.service' % (units, name), '../%s.service' % name)
-	bld.install_files('${PREFIX}/share/dbus-1/services', 'su.xash.autowifi.service')
+	bld.install_files('${PREFIX}/share/dbus-1/services', 'gay.fwgs.autowifi.service')
 
 	# sailfish-qml looks for /usr/share/<name>/qml/<name>.qml
 	qml = bld.path.find_dir('qml')

@@ -55,7 +55,7 @@ fi
 %{_datadir}/%{name}
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
-%{_datadir}/dbus-1/services/su.xash.autowifi.service
+%{_datadir}/dbus-1/services/gay.fwgs.autowifi.service
 %{_prefix}/lib/systemd/user/%{name}.service
 %{_prefix}/lib/systemd/user/user-session.target.wants/%{name}.service
 

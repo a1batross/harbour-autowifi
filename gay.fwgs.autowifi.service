@@ -1,4 +1,4 @@
 [D-BUS Service]
-Name=su.xash.autowifi
+Name=gay.fwgs.autowifi
 Exec=/bin/false
 SystemdService=harbour-autowifi.service

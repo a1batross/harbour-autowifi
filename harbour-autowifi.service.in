@@ -6,7 +6,7 @@ After=pre-user-session.target
 [Service]
 ExecStart=@BINDIR@/harbour-autowifid
 Type=dbus
-BusName=su.xash.autowifi
+BusName=gay.fwgs.autowifi
 Restart=on-failure
 
 [Install]

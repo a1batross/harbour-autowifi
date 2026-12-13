@@ -26,8 +26,8 @@ GNU General Public License for more details.
 #include "daemon.h"
 #include "waketimer.h"
 
-#define DAEMON_SERVICE "su.xash.autowifi"
-#define DAEMON_PATH    "/su/xash/autowifi"
+#define DAEMON_SERVICE "gay.fwgs.autowifi"
+#define DAEMON_PATH    "/gay/fwgs/autowifi"
 
 #define CONNECTIOND_SERVICE "com.jolla.Connectiond"
 #define CONNECTIOND_PATH    "/Connectiond"

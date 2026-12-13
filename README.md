@@ -77,11 +77,11 @@ Without libkeepalive the service can't wake the device up, `configure` warns abo
 
 * Is the service running: `systemctl --user status harbour-autowifi`
 * Its log: `devel-su journalctl --user-unit harbour-autowifi`. It says when the hotspot goes on, why it's being turned off, and whether that failed.
-* The settings are in `~/.config/su.xash/autowifi.conf`. The app doesn't show one of them: `interface`, the network interface the traffic is counted on. It's `tether`, the bridge connman creates for the hotspot. Restart the service after editing the file.
+* The settings are in `~/.config/gay.fwgs/autowifi.conf`. The app doesn't show one of them: `interface`, the network interface the traffic is counted on. It's `tether`, the bridge connman creates for the hotspot. Restart the service after editing the file.
 
 ## D-Bus interface
 
-The app talks to the service over the session bus: service `su.xash.autowifi`, object `/su/xash/autowifi`, interface `su.xash.autowifi`.
+The app talks to the service over the session bus: service `gay.fwgs.autowifi`, object `/gay/fwgs/autowifi`, interface `gay.fwgs.autowifi`.
 
 | Member | |
 | --- | --- |
@@ -95,7 +95,7 @@ Settings: `enabled`, `emptyEnabled`, `emptyTimeout` (seconds), `idleEnabled`, `i
 State: `tethering`, `clients` (-1 if unknown), `rate` (bytes per second since the previous check, every `getState` call makes one), `emptyLeft` and `idleLeft` (seconds until the rule turns the hotspot off, -1 if it isn't counting), `lastReason` (`empty` or `idle`) and `lastTime` (milliseconds since the epoch) of the last time the service turned the hotspot off.
 
 ```
-dbus-send --session --print-reply --dest=su.xash.autowifi /su/xash/autowifi su.xash.autowifi.getState
+dbus-send --session --print-reply --dest=gay.fwgs.autowifi /gay/fwgs/autowifi gay.fwgs.autowifi.getState
 ```
 
 ## License

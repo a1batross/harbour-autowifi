@@ -26,7 +26,7 @@ class WakeTimer;
 class Daemon : public QObject
 {
 	Q_OBJECT
-	Q_CLASSINFO( "D-Bus Interface", "su.xash.autowifi" )
+	Q_CLASSINFO( "D-Bus Interface", "gay.fwgs.autowifi" )
 
 public:
 	explicit Daemon( QObject *parent = nullptr );
