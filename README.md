@@ -103,7 +103,7 @@ The app talks to the service over the session bus: service `gay.fwgs.autowifi`, 
 
 Settings: `enabled`, `emptyEnabled`, `emptyTimeout` (seconds), `idleEnabled`, `idleTimeout` (seconds), `idleRate` (bytes per second), `keepWifi`, `notify`.
 
-State: `tethering`, `clients` (-1 if unknown), `rate` (bytes per second since the previous check, every `getState` call makes one), `emptyLeft` and `idleLeft` (seconds until the rule turns the hotspot off, -1 if it isn't counting), `lastReason` (`empty` or `idle`) and `lastTime` (milliseconds since the epoch) of the last time the service turned the hotspot off.
+State: `tethering`, `clients` (-1 if unknown), `rate` (bytes per second since the previous check, every `getState` call makes one), `rate1m` and `rate10m` (the same averaged over the last minute and the last 10 minutes), `emptyLeft` and `idleLeft` (seconds until the rule turns the hotspot off, -1 if it isn't counting), `lastReason` (`empty` or `idle`) and `lastTime` (milliseconds since the epoch) of the last time the service turned the hotspot off.
 
 Test options: `fast`, `simulate`, and for the simulated hotspot `tethering`, `clients` (-1 if unknown), `rate` (bytes per second, -1 if unknown) and `fail` (attempts to turn it off fail). The test mode ends when the connection that called `setTest` leaves the bus, so `dbus-send` can't keep it on.
 
