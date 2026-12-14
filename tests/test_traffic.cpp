@@ -12,30 +12,10 @@ but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 */
-#include <stdio.h>
 #include <math.h>
 #include "traffic.h"
 
 #define MINUTE 60
-
-#define CHECK( cond ) Check( cond, #cond, __func__, __LINE__ )
-
-static int s_failures;
-
-/*
-========================
-Check
-
-========================
-*/
-static void Check( bool passed, const char *expr, const char *func, int line )
-{
-	if( passed )
-		return;
-
-	s_failures++;
-	printf( "FAILED %s:%d: %s\n", func, line, expr );
-}
 
 /*
 ========================
@@ -72,23 +52,33 @@ Test_Steady
 
 ========================
 */
-static void Test_Steady()
+static int Test_Steady()
 {
 	Traffic traffic;
 
-	CHECK( traffic.average( MINUTE * 1000 ) == 0.0 );
+	if( traffic.average( MINUTE * 1000 ) != 0.0 )
+		return 1;
 
 	traffic.update( 0, true, 5000 );
-	CHECK( traffic.average( MINUTE * 1000 ) == 0.0 );
+	if( traffic.average( MINUTE * 1000 ) != 0.0 )
+		return 2;
 
 	// less is known than was asked for
 	Feed( traffic, 0, 30, 1, 1000, 5000 );
-	CHECK( Near( traffic.average( MINUTE * 1000 ), 1000 ));
-	CHECK( Near( traffic.average( TRAFFIC_SPAN_MS ), 1000 ));
+	if( !Near( traffic.average( MINUTE * 1000 ), 1000 ))
+		return 3;
+
+	if( !Near( traffic.average( TRAFFIC_SPAN_MS ), 1000 ))
+		return 4;
 
 	Feed( traffic, 30, 30 * MINUTE, 1, 1000, 5000 + 30 * 1000 );
-	CHECK( Near( traffic.average( MINUTE * 1000 ), 1000 ));
-	CHECK( Near( traffic.average( TRAFFIC_SPAN_MS ), 1000 ));
+	if( !Near( traffic.average( MINUTE * 1000 ), 1000 ))
+		return 5;
+
+	if( !Near( traffic.average( TRAFFIC_SPAN_MS ), 1000 ))
+		return 6;
+
+	return 0;
 }
 
 /*
@@ -97,7 +87,7 @@ Test_Burst
 
 ========================
 */
-static void Test_Burst()
+static int Test_Burst()
 {
 	Traffic traffic;
 
@@ -105,20 +95,32 @@ static void Test_Burst()
 
 	uint64_t total = Feed( traffic, 0, 20 * MINUTE, 1, 0, 0 );
 
-	CHECK( traffic.average( MINUTE * 1000 ) == 0.0 );
-	CHECK( traffic.average( TRAFFIC_SPAN_MS ) == 0.0 );
+	if( traffic.average( MINUTE * 1000 ) != 0.0 )
+		return 1;
+
+	if( traffic.average( TRAFFIC_SPAN_MS ) != 0.0 )
+		return 2;
 
 	total = Feed( traffic, 20 * MINUTE, 21 * MINUTE, 1, 6000, total );
-	CHECK( Near( traffic.average( MINUTE * 1000 ), 6000 ));
-	CHECK( Near( traffic.average( TRAFFIC_SPAN_MS ), 600 ));
+	if( !Near( traffic.average( MINUTE * 1000 ), 6000 ))
+		return 3;
+
+	if( !Near( traffic.average( TRAFFIC_SPAN_MS ), 600 ))
+		return 4;
 
 	// the burst leaves the short window first
 	total = Feed( traffic, 21 * MINUTE, 23 * MINUTE, 1, 0, total );
-	CHECK( traffic.average( MINUTE * 1000 ) == 0.0 );
-	CHECK( Near( traffic.average( TRAFFIC_SPAN_MS ), 600 ));
+	if( traffic.average( MINUTE * 1000 ) != 0.0 )
+		return 5;
+
+	if( !Near( traffic.average( TRAFFIC_SPAN_MS ), 600 ))
+		return 6;
 
 	Feed( traffic, 23 * MINUTE, 32 * MINUTE, 1, 0, total );
-	CHECK( traffic.average( TRAFFIC_SPAN_MS ) == 0.0 );
+	if( traffic.average( TRAFFIC_SPAN_MS ) != 0.0 )
+		return 7;
+
+	return 0;
 }
 
 /*
@@ -128,7 +130,7 @@ Test_Sparse
 the daemon samples every few minutes while nobody asks for the state
 ========================
 */
-static void Test_Sparse()
+static int Test_Sparse()
 {
 	Traffic traffic;
 
@@ -136,15 +138,22 @@ static void Test_Sparse()
 
 	uint64_t total = Feed( traffic, 0, 30 * MINUTE, 150, 400, 0 );
 
-	CHECK( Near( traffic.average( MINUTE * 1000 ), 400 ));
-	CHECK( Near( traffic.average( TRAFFIC_SPAN_MS ), 400 ));
+	if( !Near( traffic.average( MINUTE * 1000 ), 400 ))
+		return 1;
+
+	if( !Near( traffic.average( TRAFFIC_SPAN_MS ), 400 ))
+		return 2;
 
 	// the app is opened and asks every second
 	Feed( traffic, 30 * MINUTE, 32 * MINUTE, 1, 4000, total );
-	CHECK( Near( traffic.average( MINUTE * 1000 ), 4000 ));
+	if( !Near( traffic.average( MINUTE * 1000 ), 4000 ))
+		return 3;
 
 	// measured from the last sample that is older than the span, 12 minutes back here
-	CHECK( Near( traffic.average( TRAFFIC_SPAN_MS ), ( 400.0 * 10 + 4000.0 * 2 ) / 12 ));
+	if( !Near( traffic.average( TRAFFIC_SPAN_MS ), ( 400.0 * 10 + 4000.0 * 2 ) / 12 ))
+		return 4;
+
+	return 0;
 }
 
 /*
@@ -153,7 +162,7 @@ Test_Counters
 
 ========================
 */
-static void Test_Counters()
+static int Test_Counters()
 {
 	Traffic traffic;
 
@@ -163,31 +172,57 @@ static void Test_Counters()
 
 	// the interface was created again
 	traffic.update(( 5 * MINUTE + 1 ) * 1000, true, 100 );
-	CHECK( traffic.average( MINUTE * 1000 ) == 0.0 );
+	if( traffic.average( MINUTE * 1000 ) != 0.0 )
+		return 1;
 
 	Feed( traffic, 5 * MINUTE + 1, 6 * MINUTE, 1, 200, 100 );
-	CHECK( Near( traffic.average( TRAFFIC_SPAN_MS ), 200 ));
+	if( !Near( traffic.average( TRAFFIC_SPAN_MS ), 200 ))
+		return 2;
 
 	traffic.update(( 6 * MINUTE + 1 ) * 1000, false, 0 );
-	CHECK( traffic.average( MINUTE * 1000 ) == 0.0 );
+	if( traffic.average( MINUTE * 1000 ) != 0.0 )
+		return 3;
 
 	traffic.update(( 6 * MINUTE + 2 ) * 1000, true, total );
 	Feed( traffic, 6 * MINUTE + 2, 7 * MINUTE, 1, 300, total );
-	CHECK( Near( traffic.average( TRAFFIC_SPAN_MS ), 300 ));
+	if( !Near( traffic.average( TRAFFIC_SPAN_MS ), 300 ))
+		return 4;
 
 	traffic.reset();
-	CHECK( traffic.average( TRAFFIC_SPAN_MS ) == 0.0 );
+	if( traffic.average( TRAFFIC_SPAN_MS ) != 0.0 )
+		return 5;
+
+	return 0;
 }
 
+/*
+========================
+main
+
+the exit code is the number of the failed check, with 32 added for every test that passed before it
+========================
+*/
 int main()
 {
-	Test_Steady();
-	Test_Burst();
-	Test_Sparse();
-	Test_Counters();
+	int ret = Test_Steady();
 
-	if( s_failures )
-		printf( "%d checks failed\n", s_failures );
+	if( ret )
+		return ret;
 
-	return s_failures ? 1 : 0;
+	ret = Test_Burst();
+
+	if( ret )
+		return ret + 32;
+
+	ret = Test_Sparse();
+
+	if( ret )
+		return ret + 64;
+
+	ret = Test_Counters();
+
+	if( ret )
+		return ret + 96;
+
+	return 0;
 }

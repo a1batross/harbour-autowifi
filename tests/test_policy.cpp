@@ -12,7 +12,6 @@ but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 */
-#include <stdio.h>
 #include <functional>
 #include <vector>
 #include "policy.h"
@@ -20,9 +19,6 @@ GNU General Public License for more details.
 #define HOUR 3600
 #define NEVER -1
 
-#define CHECK( cond ) Check( cond, #cond, __func__, __LINE__ )
-
-static int s_failures;
 static const PolicyConfig s_config = { true, true, 10 * 60, true, 30 * 60, 2000 };
 
 struct Result
@@ -33,21 +29,6 @@ struct Result
 
 // fills in what the daemon would read at the given second
 typedef std::function<void( int time, PolicySample &sample )> Feed;
-
-/*
-========================
-Check
-
-========================
-*/
-static void Check( bool passed, const char *expr, const char *func, int line )
-{
-	if( passed )
-		return;
-
-	s_failures++;
-	printf( "FAILED %s:%d: %s\n", func, line, expr );
-}
 
 /*
 ========================
@@ -117,7 +98,7 @@ Test_Empty
 
 ========================
 */
-static void Test_Empty()
+static int Test_Empty()
 {
 	PolicyConfig config = s_config;
 
@@ -126,25 +107,31 @@ static void Test_Empty()
 		sample.clients = 0;
 		Traffic( sample, time, 0, 0 );
 	});
-	CHECK( r.time == config.emptyTimeout && r.verdict == POLICY_OFF_EMPTY );
+	if( r.time != config.emptyTimeout || r.verdict != POLICY_OFF_EMPTY )
+		return 1;
 
 	// connman alone is enough
 	r = Simulate( config, 4 * HOUR, []( int, PolicySample &sample )
 	{
 		sample.clients = 0;
 	});
-	CHECK( r.time == config.emptyTimeout && r.verdict == POLICY_OFF_EMPTY );
+	if( r.time != config.emptyTimeout || r.verdict != POLICY_OFF_EMPTY )
+		return 2;
 
 	// so are the counters alone
 	r = Simulate( config, 4 * HOUR, []( int time, PolicySample &sample )
 	{
 		Traffic( sample, time, 0, 0 );
 	});
-	CHECK( r.time == config.emptyTimeout && r.verdict == POLICY_OFF_EMPTY );
+	if( r.time != config.emptyTimeout || r.verdict != POLICY_OFF_EMPTY )
+		return 3;
 
 	// no information at all
 	r = Simulate( config, 4 * HOUR, []( int, PolicySample & ) { } );
-	CHECK( r.time == NEVER );
+	if( r.time != NEVER )
+		return 4;
+
+	return 0;
 }
 
 /*
@@ -153,7 +140,7 @@ Test_ClientLeaves
 
 ========================
 */
-static void Test_ClientLeaves()
+static int Test_ClientLeaves()
 {
 	PolicyConfig config = s_config;
 	const int left = 1000;
@@ -163,7 +150,8 @@ static void Test_ClientLeaves()
 		sample.clients = time < left ? 1 : 0;
 		Traffic( sample, time, 100000, left );
 	}, { left } );
-	CHECK( r.time == left + config.emptyTimeout && r.verdict == POLICY_OFF_EMPTY );
+	if( r.time != left + config.emptyTimeout || r.verdict != POLICY_OFF_EMPTY )
+		return 1;
 
 	// comes back in time
 	r = Simulate( config, 4 * HOUR, [left]( int time, PolicySample &sample )
@@ -171,7 +159,10 @@ static void Test_ClientLeaves()
 		sample.clients = ( time < left || time >= left + 500 ) ? 1 : 0;
 		Traffic( sample, time, 100000, 4 * HOUR );
 	}, { left, left + 500 } );
-	CHECK( r.time == NEVER );
+	if( r.time != NEVER )
+		return 2;
+
+	return 0;
 }
 
 /*
@@ -181,7 +172,7 @@ Test_StaleClients
 connman says nobody is connected, the counters disagree
 ========================
 */
-static void Test_StaleClients()
+static int Test_StaleClients()
 {
 	PolicyConfig config = s_config;
 
@@ -190,21 +181,26 @@ static void Test_StaleClients()
 		sample.clients = 0;
 		Traffic( sample, time, 100000, 4 * HOUR );
 	});
-	CHECK( r.time == NEVER );
+	if( r.time != NEVER )
+		return 1;
 
 	r = Simulate( config, 4 * HOUR, []( int time, PolicySample &sample )
 	{
 		sample.clients = 0;
 		Traffic( sample, time, 100, 4 * HOUR );
 	});
-	CHECK( r.time == config.idleTimeout && r.verdict == POLICY_OFF_IDLE );
+	if( r.time != config.idleTimeout || r.verdict != POLICY_OFF_IDLE )
+		return 2;
 
 	// connman doesn't track clients at all
 	r = Simulate( config, 4 * HOUR, []( int time, PolicySample &sample )
 	{
 		Traffic( sample, time, 100, 4 * HOUR );
 	});
-	CHECK( r.time == config.idleTimeout && r.verdict == POLICY_OFF_IDLE );
+	if( r.time != config.idleTimeout || r.verdict != POLICY_OFF_IDLE )
+		return 3;
+
+	return 0;
 }
 
 /*
@@ -213,7 +209,7 @@ Test_Idle
 
 ========================
 */
-static void Test_Idle()
+static int Test_Idle()
 {
 	PolicyConfig config = s_config;
 
@@ -222,14 +218,16 @@ static void Test_Idle()
 		sample.clients = 1;
 		Traffic( sample, time, config.idleRate - 1, 4 * HOUR );
 	});
-	CHECK( r.time == config.idleTimeout && r.verdict == POLICY_OFF_IDLE );
+	if( r.time != config.idleTimeout || r.verdict != POLICY_OFF_IDLE )
+		return 1;
 
 	r = Simulate( config, 4 * HOUR, [&config]( int time, PolicySample &sample )
 	{
 		sample.clients = 1;
 		Traffic( sample, time, config.idleRate, 4 * HOUR );
 	});
-	CHECK( r.time == NEVER );
+	if( r.time != NEVER )
+		return 2;
 
 	// the countdown starts within a sample period from the moment heavy traffic stops
 	const int stop = 3050;
@@ -240,15 +238,21 @@ static void Test_Idle()
 		sample.clients = 1;
 		Traffic( sample, time, 50000, stop );
 	});
-	CHECK( r.time > stop + config.idleTimeout - period && r.time <= stop + config.idleTimeout + period );
-	CHECK( r.verdict == POLICY_OFF_IDLE );
+	if( r.time <= stop + config.idleTimeout - period || r.time > stop + config.idleTimeout + period )
+		return 3;
+
+	if( r.verdict != POLICY_OFF_IDLE )
+		return 4;
 
 	// traffic can't be measured
 	r = Simulate( config, 4 * HOUR, []( int, PolicySample &sample )
 	{
 		sample.clients = 1;
 	});
-	CHECK( r.time == NEVER );
+	if( r.time != NEVER )
+		return 5;
+
+	return 0;
 }
 
 /*
@@ -257,7 +261,7 @@ Test_RulesTogether
 
 ========================
 */
-static void Test_RulesTogether()
+static int Test_RulesTogether()
 {
 	PolicyConfig config = s_config;
 
@@ -270,14 +274,16 @@ static void Test_RulesTogether()
 		sample.clients = 0;
 		Traffic( sample, time, 0, 0 );
 	});
-	CHECK( r.time == config.emptyTimeout && r.verdict == POLICY_OFF_EMPTY );
+	if( r.time != config.emptyTimeout || r.verdict != POLICY_OFF_EMPTY )
+		return 1;
 
 	r = Simulate( config, 4 * HOUR, []( int time, PolicySample &sample )
 	{
 		sample.clients = 1;
 		Traffic( sample, time, 100, 4 * HOUR );
 	});
-	CHECK( r.time == config.idleTimeout && r.verdict == POLICY_OFF_IDLE );
+	if( r.time != config.idleTimeout || r.verdict != POLICY_OFF_IDLE )
+		return 2;
 
 	config.emptyEnabled = false;
 	r = Simulate( config, 4 * HOUR, []( int time, PolicySample &sample )
@@ -285,7 +291,8 @@ static void Test_RulesTogether()
 		sample.clients = 0;
 		Traffic( sample, time, 0, 0 );
 	});
-	CHECK( r.time == config.idleTimeout && r.verdict == POLICY_OFF_IDLE );
+	if( r.time != config.idleTimeout || r.verdict != POLICY_OFF_IDLE )
+		return 3;
 
 	config.idleEnabled = false;
 	r = Simulate( config, 4 * HOUR, []( int time, PolicySample &sample )
@@ -293,7 +300,8 @@ static void Test_RulesTogether()
 		sample.clients = 0;
 		Traffic( sample, time, 0, 0 );
 	});
-	CHECK( r.time == NEVER );
+	if( r.time != NEVER )
+		return 4;
 
 	config = s_config;
 	config.enabled = false;
@@ -302,7 +310,10 @@ static void Test_RulesTogether()
 		sample.clients = 0;
 		Traffic( sample, time, 0, 0 );
 	});
-	CHECK( r.time == NEVER );
+	if( r.time != NEVER )
+		return 5;
+
+	return 0;
 }
 
 /*
@@ -311,7 +322,7 @@ Test_CounterReset
 
 ========================
 */
-static void Test_CounterReset()
+static int Test_CounterReset()
 {
 	PolicyConfig config = s_config;
 	const int reset = 1000;
@@ -322,15 +333,21 @@ static void Test_CounterReset()
 		sample.clients = 1;
 		Traffic( sample, time < reset ? time : time - reset, 100, 4 * HOUR );
 	}, { reset } );
-	CHECK( r.time == reset + config.idleTimeout && r.verdict == POLICY_OFF_IDLE );
+	if( r.time != reset + config.idleTimeout || r.verdict != POLICY_OFF_IDLE )
+		return 1;
 
 	Policy policy;
 
 	policy.start( 0 );
 	policy.update( config, { 0, 1, true, 500000, 500000 } );
 	policy.update( config, { 10000, 1, true, 100, 100 } );
-	CHECK( policy.rate() == 0.0 );
-	CHECK( policy.verdict( config ) == POLICY_KEEP );
+	if( policy.rate() != 0.0 )
+		return 2;
+
+	if( policy.verdict( config ) != POLICY_KEEP )
+		return 3;
+
+	return 0;
 }
 
 /*
@@ -339,38 +356,57 @@ Test_Reporting
 
 ========================
 */
-static void Test_Reporting()
+static int Test_Reporting()
 {
 	PolicyConfig config = s_config;
 	Policy policy;
 
 	policy.start( 0 );
 	policy.update( config, { 0, 0, true, 0, 0 } );
-	CHECK( policy.emptyLeft( config ) == config.emptyTimeout );
-	CHECK( policy.idleLeft( config ) == -1 );
-	CHECK( policy.nextUpdate( config ) == config.emptyTimeout * 1000 / 4 );
+	if( policy.emptyLeft( config ) != config.emptyTimeout )
+		return 1;
+
+	if( policy.idleLeft( config ) != -1 )
+		return 2;
+
+	if( policy.nextUpdate( config ) != config.emptyTimeout * 1000 / 4 )
+		return 3;
 
 	policy.update( config, { 10000, 1, true, 4000, 6000 } );
-	CHECK( policy.rate() == 1000.0 );
-	CHECK( policy.emptyLeft( config ) == -1 );
-	CHECK( policy.idleLeft( config ) == config.idleTimeout - 10 );
+	if( policy.rate() != 1000.0 )
+		return 4;
+
+	if( policy.emptyLeft( config ) != -1 )
+		return 5;
+
+	if( policy.idleLeft( config ) != config.idleTimeout - 10 )
+		return 6;
 
 	// the deadline is closer than a sample period
 	policy.update( config, { ( config.idleTimeout - 20 ) * 1000, 1, true, 4000, 6000 } );
-	CHECK( policy.nextUpdate( config ) == 20000 );
+	if( policy.nextUpdate( config ) != 20000 )
+		return 7;
 
 	config.emptyEnabled = false;
 	config.idleEnabled = false;
-	CHECK( policy.nextUpdate( config ) == -1 );
-	CHECK( policy.emptyLeft( config ) == -1 );
-	CHECK( policy.idleLeft( config ) == -1 );
+	if( policy.nextUpdate( config ) != -1 )
+		return 8;
+
+	if( policy.emptyLeft( config ) != -1 )
+		return 9;
+
+	if( policy.idleLeft( config ) != -1 )
+		return 10;
 
 	// nothing to judge by
 	config = s_config;
 	policy.start( 0 );
 	policy.update( config, { 0, -1, false, 0, 0 } );
-	CHECK( policy.emptyLeft( config ) == -1 );
-	CHECK( policy.idleLeft( config ) == -1 );
+	if( policy.emptyLeft( config ) != -1 )
+		return 11;
+
+	if( policy.idleLeft( config ) != -1 )
+		return 12;
 
 	// never a busy loop, whatever the timeouts are
 	config = s_config;
@@ -378,27 +414,55 @@ static void Test_Reporting()
 	config.idleTimeout = 0;
 	policy.start( 0 );
 	policy.update( config, { 0, 1, true, 0, 0 } );
-	CHECK( policy.nextUpdate( config ) >= 1000 );
+	if( policy.nextUpdate( config ) < 1000 )
+		return 13;
+
+	return 0;
 }
 
 /*
 ========================
 main
 
+the exit code is the number of the failed check, with 32 added for every test that passed before it
 ========================
 */
 int main()
 {
-	Test_Empty();
-	Test_ClientLeaves();
-	Test_StaleClients();
-	Test_Idle();
-	Test_RulesTogether();
-	Test_CounterReset();
-	Test_Reporting();
+	int ret = Test_Empty();
 
-	if( s_failures )
-		printf( "%d checks failed\n", s_failures );
+	if( ret )
+		return ret;
 
-	return s_failures ? 1 : 0;
+	ret = Test_ClientLeaves();
+
+	if( ret )
+		return ret + 32;
+
+	ret = Test_StaleClients();
+
+	if( ret )
+		return ret + 64;
+
+	ret = Test_Idle();
+
+	if( ret )
+		return ret + 96;
+
+	ret = Test_RulesTogether();
+
+	if( ret )
+		return ret + 128;
+
+	ret = Test_CounterReset();
+
+	if( ret )
+		return ret + 160;
+
+	ret = Test_Reporting();
+
+	if( ret )
+		return ret + 192;
+
+	return 0;
 }
