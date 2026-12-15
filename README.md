@@ -14,6 +14,7 @@ While the hotspot is on, the service looks at the devices connman reports as con
 Details worth knowing:
 
 * While nobody is connected, only the first rule counts, so it can be set to wait longer than the second one. If the first rule is disabled, the second one handles an empty hotspot too.
+* When the last device leaves, the time it was idle for counts towards the first rule: 6 idle minutes leave 4 of the 10 to wait.
 * If data is being received over the hotspot, somebody is connected, whatever connman says.
 * If connman can't list the connected devices, an interface that receives nothing counts as nobody connected.
 * If neither the devices nor the traffic are known, the hotspot is left alone.
