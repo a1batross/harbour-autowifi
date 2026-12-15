@@ -9,6 +9,7 @@ Group: Applications/Internet
 License: GPLv3+ and CC-BY-SA
 Source0: %{name}-%{version}.tar.gz
 BuildRequires: python3-base
+BuildRequires: qt5-qttools-linguist
 BuildRequires: pkgconfig(Qt5Core)
 BuildRequires: pkgconfig(Qt5DBus)
 BuildRequires: pkgconfig(keepalive)

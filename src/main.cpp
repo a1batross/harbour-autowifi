@@ -13,6 +13,8 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.
 */
 #include <QCoreApplication>
+#include <QLocale>
+#include <QTranslator>
 #include "daemon.h"
 
 /*
@@ -28,6 +30,12 @@ int main( int argc, char **argv )
 	// QSettings location
 	QCoreApplication::setOrganizationName( "gay.fwgs" );
 	QCoreApplication::setApplicationName( "autowifi" );
+
+	// the same file sailfish-qml gives to the app
+	QTranslator translator;
+
+	if( translator.load( QLocale::system(), "harbour-autowifi", "-", TRANSLATIONS_DIR ))
+		app.installTranslator( &translator );
 
 	Daemon daemon;
 

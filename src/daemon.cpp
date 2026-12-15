@@ -562,7 +562,7 @@ void Daemon::hotspotChanged()
 		m_lastSimulated = simulation;
 
 		if( m_config.value( "notify" ).toBool( ))
-			Notify( simulation ? "Simulated hotspot turned off" : "Hotspot turned off", empty ? "No devices were connected" : "Connected devices were idle" );
+			Notify( simulation ? tr( "Simulated hotspot turned off" ) : tr( "Hotspot turned off" ), empty ? tr( "No devices were connected" ) : tr( "Connected devices were idle" ));
 	}
 
 	m_stopTime = 0;

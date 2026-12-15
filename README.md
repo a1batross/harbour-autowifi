@@ -36,7 +36,7 @@ No Sailfish SDK is needed.
 1. Install zypper, then the build dependencies with it:
    ```
    devel-su pkcon install zypper
-   devel-su zypper in gcc-c++ git python3-base rpm-build meego-rpm-config qt5-qtcore-devel qt5-qtdbus-devel libkeepalive-devel
+   devel-su zypper in gcc-c++ git python3-base rpm-build meego-rpm-config qt5-qtcore-devel qt5-qtdbus-devel qt5-qttools-linguist libkeepalive-devel
    ```
 2. Get the sources:
    ```

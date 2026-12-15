@@ -91,6 +91,11 @@ def configure(conf):
 	conf.find_program('moc', path_list = [conf.env['QTCORE_' + bins]], var = 'MOC')
 	conf.check_cfg(package = '%sCore %sDBus' % (qt, qt), uselib_store = 'QT', args = '--cflags --libs')
 
+	if not conf.find_program('lrelease', path_list = [conf.env['QTCORE_' + bins]], var = 'LRELEASE', mandatory = False):
+		Logs.warn('lrelease not found: translations will not be built')
+
+	conf.define('TRANSLATIONS_DIR', '%s/share/%s/translations' % (conf.env.PREFIX, APPNAME))
+
 	keepalive = conf.check_cfg(package = 'keepalive', uselib_store = 'KEEPALIVE', args = '--cflags --libs', mandatory = False)
 	conf.define('HAVE_KEEPALIVE', 1 if keepalive else 0)
 
@@ -136,6 +141,11 @@ def build(bld):
 	# sailfish-qml looks for /usr/share/<name>/qml/<name>.qml
 	qml = bld.path.find_dir('qml')
 	bld.install_files('${PREFIX}/share/%s/qml' % name, qml.ant_glob('**/*.qml'), cwd = qml, relative_trick = True)
+
+	# sailfish-qml and the daemon look for /usr/share/<name>/translations/<name>-<language>.qm
+	if bld.env.LRELEASE:
+		for ts in bld.path.ant_glob('translations/*.ts'):
+			bld(rule = '${LRELEASE} -silent ${SRC} -qm ${TGT}', source = ts, target = ts.change_ext('.qm'), install_path = '${PREFIX}/share/%s/translations' % name)
 
 	bld.install_files('${PREFIX}/share/applications', name + '.desktop')
 
