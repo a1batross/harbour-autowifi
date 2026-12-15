@@ -25,8 +25,9 @@ Requires(postun): systemd
 %define debug_package %{nil}
 
 %description
-A background service that watches the WiFi hotspot and turns it off when no
-devices are connected or the connected devices are idle, and an app to set it up.
+A background service that watches the WiFi hotspot and turns it off when
+no devices are connected or the connected devices are idle, and an app
+to set it up.
 
 %prep
 %setup -q -c
