@@ -38,18 +38,15 @@ No Sailfish SDK is needed.
    devel-su pkcon install zypper
    devel-su zypper in gcc-c++ git python3-base rpm-build meego-rpm-config qt5-qtcore-devel qt5-qtdbus-devel libkeepalive-devel
    ```
-2. Get the sources and pack them the way the spec file expects, without a top-level directory:
+2. Get the sources:
    ```
    git clone <this repository> harbour-autowifi
    cd harbour-autowifi
-   version=$(sed -n 's/^Version:[[:space:]]*//p' rpm/harbour-autowifi.spec)
-   mkdir -p ~/rpmbuild/SOURCES
-   git archive -o ~/rpmbuild/SOURCES/harbour-autowifi-$version.tar.gz HEAD
    ```
-3. Build and install it:
+3. Build the package, it lands in `build/rpm/RPMS`, and install it:
    ```
-   rpmbuild -bb rpm/harbour-autowifi.spec
-   devel-su pkcon install-local ~/rpmbuild/RPMS/*/harbour-autowifi-*.rpm
+   ./waf rpm
+   devel-su ./waf install-rpm
    ```
 
 The service starts right away and then with every boot.
