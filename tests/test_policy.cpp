@@ -162,6 +162,34 @@ static int Test_ClientLeaves()
 	if( r.time != NEVER )
 		return 2;
 
+	// was idle for 6 minutes before leaving, they count
+	r = Simulate( config, 4 * HOUR, []( int time, PolicySample &sample )
+	{
+		sample.clients = time < 360 ? 1 : 0;
+		Traffic( sample, time, 100, 360 );
+	}, { 360 } );
+	if( r.time != config.emptyTimeout || r.verdict != POLICY_OFF_EMPTY )
+		return 3;
+
+	// was idle for longer than the timeout
+	r = Simulate( config, 4 * HOUR, [left]( int time, PolicySample &sample )
+	{
+		sample.clients = time < left ? 1 : 0;
+		Traffic( sample, time, 100, left );
+	}, { left } );
+	if( r.time != left || r.verdict != POLICY_OFF_EMPTY )
+		return 4;
+
+	// traffic isn't looked at, so nobody is idle
+	config.idleEnabled = false;
+	r = Simulate( config, 4 * HOUR, [left]( int time, PolicySample &sample )
+	{
+		sample.clients = time < left ? 1 : 0;
+		Traffic( sample, time, 100, left );
+	}, { left } );
+	if( r.time != left + config.emptyTimeout || r.verdict != POLICY_OFF_EMPTY )
+		return 5;
+
 	return 0;
 }
 
