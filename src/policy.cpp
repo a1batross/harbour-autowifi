@@ -83,6 +83,10 @@ void Policy::update( const PolicyConfig &config, const PolicySample &sample )
 		m_idleBase = total;
 	}
 
+	// the last client has left: the time it was idle for isn't waited for again
+	if( config.idleEnabled && m_clients > 0 && sample.clients == 0 )
+		m_emptySince = std::min( m_emptySince, m_idleSince );
+
 	if( comparable && sample.time > m_time )
 		m_rate = ( total - m_total ) * 1000.0 / ( sample.time - m_time );
 	else
